@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head> <link rel="manifest" href="manifest.json">
+<meta charset="UTF-8">
+<title>Weather Pro Max</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    text-align: center;
+    transition: 0.5s;
+}
+
+.container { padding: 20px; }
+
+/* Input */
+input, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 6px;
+    border: none;
+}
+
+button { cursor: pointer; }
+
+/* Card */
+.card {
+    background: rgba(0,0,0,0.4);
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 20px;
+}
+
+/* Forecast */
+.forecast, .hourly {
+    display: flex;
+    overflow-x: auto;
+}
+
+.day, .hour {
+    min-width: 100px;
+    margin: 8px;
+    padding: 10px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+}
+
+/* Weather Animations */
+.rain::before {
+    content: "🌧️";
+    font-size: 50px;
+}
+
+.clear::before {
+    content: "☀️";
+    font-size: 50px;
+}
+
+.clouds::before {
+    content: "☁️";
+    font-size: 50px;
+}
+
+.snow::before {
+    content: "❄️";
+    font-size: 50px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>🌦️ Weather Pro Max</h1>
+
+    <input type="text" id="city" placeholder="Enter city">
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocationWeather()">📍 Location</button>
+
+    <div id="weather" class="card"></div>
+
+    <h3>📅 Forecast</h3>
+    <div id="forecast" class="forecast"></div>
+
+    <h3>⏰ Hourly</h3>
+    <div id="hourly" class="hourly"></div>
+
+    <h3>📊 Temperature Chart</h3>
+    <canvas id="chart"></canvas>
+</div>
+
+<script>
+const apiKey = "f2832340716be99fa118968cbcda5056";
+
+// Load last city
+window.onload = () => {
+    const lastCity = localStorage.getItem("city");
+    if (lastCity) {
+        fetchWeather(`q=${lastCity}`);
+    }
+};
+
+// Save city
+function saveCity(city) {
+    localStorage.setItem("city", city);
+}
+
+// Search
+function getWeather() {
+    const city = document.getElementById("city").value.trim();
+    if (!city) return alert("Enter city!");
+    saveCity(city);
+    fetchWeather(`q=${city}`);
+}
+
+// GPS
+function getLocationWeather() {
+    navigator.geolocation.getCurrentPosition(pos => {
+        fetchWeather(`lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+    });
+}
+
+// Fetch
+function fetchWeather(query) {
+
+    const currentURL = `https://api.openweathermap.org/data/2.5/weather?${query}&appid=${apiKey}&units=metric`;
+    const forecastURL = `https://api.openweathermap.org/data/2.5/forecast?${query}&appid=${apiKey}&units=metric`;
+
+    fetch(currentURL)
+    .then(res => res.json())
+    .then(data => {
+
+        const main = data.weather[0].main.toLowerCase();
+        document.body.className = main;
+
+        document.getElementById("weather").innerHTML = `
+            <h2>${data.name}</h2>
+            <p>${data.main.temp}°C</p>
+            <p>${data.weather[0].description}</p>
+        `;
+    });
+
+    fetch(forecastURL)
+    .then(res => res.json())
+    .then(data => {
+
+        // Forecast
+        const daily = data.list.filter(i => i.dt_txt.includes("12:00:00"));
+        document.getElementById("forecast").innerHTML =
+            daily.map(d => `
+                <div class="day">
+                    <p>${d.dt_txt.split(" ")[0]}</p>
+                    <p>${d.main.temp}°C</p>
+                </div>
+            `).join("");
+
+        // Hourly
+        const hourly = data.list.slice(0, 8);
+        document.getElementById("hourly").innerHTML =
+            hourly.map(h => `
+                <div class="hour">
+                    <p>${h.dt_txt.split(" ")[1]}</p>
+                    <p>${h.main.temp}°C</p>
+                </div>
+            `).join("");
+
+        // Chart
+        const temps = hourly.map(h => h.main.temp);
+        const labels = hourly.map(h => h.dt_txt.split(" ")[1].slice(0,5));
+
+        new Chart(document.getElementById("chart"), {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Temp °C",
+                    data: temps
+                }]
+            }
+        });
+    });
+}
+</script>
+
+</body>
+</html>
